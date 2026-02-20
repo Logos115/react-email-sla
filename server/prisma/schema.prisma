@@ -1,0 +1,87 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["email-sla"]
+}
+
+enum ThreadStatus {
+  NEW
+  REPLIED
+  AWAITING_REPLY
+  OVERDUE
+
+  @@schema("email-sla")
+}
+
+model OAuthToken {
+  id                String   @id @default(cuid())
+  userPrincipalName String   @unique
+  accessToken       String
+  refreshToken      String
+  expiresAt        DateTime
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@schema("email-sla")
+}
+
+model Subscription {
+  id                 String   @id // Microsoft Graph subscription ID
+  resource           String
+  expirationDateTime DateTime
+  createdAt          DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@schema("email-sla")
+}
+
+model Thread {
+  id               String       @id @default(cuid())
+  conversationId   String       @unique
+  status           ThreadStatus @default(NEW)
+
+  subject          String?
+  lastMessageId    String?
+  lastInboundAt    DateTime?
+  lastOutboundAt   DateTime?
+
+  assignedToEmail  String?
+  reminderSentAt   DateTime?
+  escalationSentAt DateTime?
+
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  messages         Message[]
+
+  @@index([status])
+  @@index([lastInboundAt])
+  @@schema("email-sla")
+}
+
+enum MessageDirection {
+  INBOUND
+  OUTBOUND
+
+  @@schema("email-sla")
+}
+
+model Message {
+  id             String          @id @default(cuid())
+  messageId      String          @unique // Graph API message ID
+  conversationId String
+  direction      MessageDirection
+  sentAt         DateTime?       // sentDateTime from Graph
+  receivedAt     DateTime?       // receivedDateTime from Graph
+  createdAt      DateTime       @default(now())
+
+  thread         Thread          @relation(fields: [conversationId], references: [conversationId], onDelete: Cascade)
+
+  @@index([conversationId])
+  @@schema("email-sla")
+}
+
